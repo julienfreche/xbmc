@@ -484,6 +484,7 @@ protected:
   void FlushBuffers(double pts, bool accurate, bool sync);
 
   void HandleMessages();
+  void ReleaseFreedMemory();
   void HandlePlaySpeed();
   bool IsInMenuInternal() const;
   void SynchronizeDemuxer();

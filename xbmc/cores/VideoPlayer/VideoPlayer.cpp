@@ -10,6 +10,10 @@
 
 #include <unistd.h>
 
+#if defined(__GLIBC__)
+#include <malloc.h>
+#endif
+
 #include "DVDCodecs/DVDCodecUtils.h"
 #include "DVDDemuxers/DVDDemux.h"
 #include "DVDDemuxers/DVDDemuxCC.h"
@@ -3214,6 +3218,9 @@ void CVideoPlayer::OnExit()
   m_messenger.End();
 
   CFFmpegLog::ClearLogLevel();
+
+  ReleaseFreedMemory();
+
   m_bStop = true;
 
   bool error = m_error;
@@ -3226,6 +3233,22 @@ void CVideoPlayer::OnExit()
     else
       cb->OnPlayBackEnded();
   });
+}
+
+void CVideoPlayer::ReleaseFreedMemory()
+{
+#if defined(__GLIBC__)
+  // A playback allocates and frees hundreds of MB (demuxer packets, decoder and render buffers at 4K
+  // remux bitrates). glibc keeps what was freed inside its arenas instead of returning it to the
+  // system, so the process grows from one playback to the next; on a 2 GB device the GUI or the next
+  // playback then runs out of memory. Hand the freed pages back now that everything is torn down.
+  const auto start = std::chrono::steady_clock::now();
+  const bool released = malloc_trim(0) != 0;
+  const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(
+      std::chrono::steady_clock::now() - start);
+  CLog::Log(LOGINFO, "VideoPlayer: released freed memory after playback: {} ({} ms)",
+            released ? "yes" : "nothing to release", took.count());
+#endif
 }
 
 void CVideoPlayer::HandleMessages()
