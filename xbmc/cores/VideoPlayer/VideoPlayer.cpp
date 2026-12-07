@@ -8,6 +8,8 @@
 
 #include "VideoPlayer.h"
 
+#include <unistd.h>
+
 #include "DVDCodecs/DVDCodecUtils.h"
 #include "DVDDemuxers/DVDDemux.h"
 #include "DVDDemuxers/DVDDemuxCC.h"
@@ -2507,6 +2509,19 @@ void CVideoPlayer::HandlePlaySpeed()
           m_playSpeed == DVD_PLAYSPEED_PAUSE)
       {
         clock = m_CurrentVideo.starttime;
+        // patch 9105: same rule while paused (e.g. a resume seek during the start hold): with passthrough audio start at
+        // the audio if the video keyframe is earlier, so no silence has to be inserted when playback resumes
+        if (IsPassthrough() && access("/storage/.kodi/temp/ss_sync_audio", F_OK) == 0 &&
+            m_CurrentAudio.starttime != DVD_NOPTS_VALUE && m_CurrentAudio.packets > 0)
+        {
+          const double audioClock = m_CurrentAudio.starttime - m_CurrentAudio.cachetime;
+          if (audioClock > clock)
+          {
+            CLog::Log(LOGINFO, "VideoPlayer::Sync - passthrough (paused): clock at audio start {:.3f} (video starts {:.3f} s earlier)",
+                      audioClock / DVD_TIME_BASE, (audioClock - clock) / DVD_TIME_BASE);
+            clock = audioClock;
+          }
+        }
       }
       else if (m_CurrentAudio.starttime != DVD_NOPTS_VALUE && m_CurrentAudio.packets > 0)
       {
@@ -2517,7 +2532,17 @@ void CVideoPlayer::HandlePlaySpeed()
 
         if (m_CurrentVideo.starttime != DVD_NOPTS_VALUE && (m_CurrentVideo.packets > 0))
         {
-          if (m_CurrentVideo.starttime - m_CurrentVideo.cachetotal < clock)
+          // patch 9105: with passthrough audio do NOT start the clock at an earlier video keyframe (after a seek the
+          // demuxer lands on a keyframe before the target and the interleaved audio only starts later): that gap would
+          // be filled with inserted silence while the picture runs. Start at the audio instead; video frames before it
+          // are dropped. Enabled by /storage/.kodi/temp/ss_sync_audio.
+          const bool syncToAudio = IsPassthrough() && access("/storage/.kodi/temp/ss_sync_audio", F_OK) == 0;
+          if (syncToAudio && m_CurrentVideo.starttime - m_CurrentVideo.cachetotal < clock)
+          {
+            CLog::Log(LOGINFO, "VideoPlayer::Sync - passthrough: clock at audio start {:.3f} (video starts {:.3f} s earlier)",
+                      clock / DVD_TIME_BASE, (clock - (m_CurrentVideo.starttime - m_CurrentVideo.cachetotal)) / DVD_TIME_BASE);
+          }
+          else if (m_CurrentVideo.starttime - m_CurrentVideo.cachetotal < clock)
           {
             clock = m_CurrentVideo.starttime - m_CurrentVideo.cachetotal;
           }
