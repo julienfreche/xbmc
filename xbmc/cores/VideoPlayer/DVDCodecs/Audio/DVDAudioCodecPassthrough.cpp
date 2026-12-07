@@ -50,6 +50,8 @@ bool CDVDAudioCodecPassthrough::Open(CDVDStreamInfo &hints, CDVDCodecOptions &op
   m_parser.SetCoreOnly(false);
   m_atmos = (hints.codec == AV_CODEC_ID_EAC3 && hints.profile == AV_PROFILE_EAC3_DDP_ATMOS) ||
             (hints.codec == AV_CODEC_ID_TRUEHD && hints.profile == AV_PROFILE_TRUEHD_ATMOS);
+  m_dtsx = hints.codec == AV_CODEC_ID_DTS &&
+           (hints.profile == AV_PROFILE_DTS_HD_MA_X || hints.profile == AV_PROFILE_DTS_HD_MA_X_IMAX);
   switch (m_format.m_streamInfo.m_type)
   {
     case CAEStreamInfo::STREAM_TYPE_AC3:
@@ -179,6 +181,7 @@ bool CDVDAudioCodecPassthrough::AddData(const DemuxPacket &packet)
   m_format.m_dataFormat = AE_FMT_RAW;
   m_format.m_streamInfo = m_parser.GetStreamInfo();
   m_format.m_streamInfo.m_atmos = m_atmos;
+  m_format.m_streamInfo.m_dtsx = m_dtsx;
   m_format.m_sampleRate = m_parser.GetSampleRate();
   m_format.m_frameSize = 1;
   CAEChannelInfo layout;

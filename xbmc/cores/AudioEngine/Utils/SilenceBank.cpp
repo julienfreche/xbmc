@@ -79,6 +79,10 @@ bool CSilenceBank::Fill(const CAEStreamInfo& info, unsigned int burstBytes, unsi
   const std::vector<uint8_t>* found = nullptr;
   if (info.m_atmos)
     found = &Load(std::string(base) + "-atmos", burstBytes);
+  // DTS:X: prefer <name>-x (silence cut from a DTS:X track): the SoundSend's framework keys DTS:X (0x511) apart from
+  // MA (0x411) and reloads its decoder set on every key change, at pause and again at resume
+  else if (info.m_dtsx && info.m_type == CAEStreamInfo::STREAM_TYPE_DTSHD_MA)
+    found = &Load(std::string(base) + "-x", burstBytes);
   if (!found || found->empty())
     found = &Load(base, burstBytes);
   const std::vector<uint8_t>& d = *found;

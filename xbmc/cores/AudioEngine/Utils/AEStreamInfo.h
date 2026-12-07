@@ -47,6 +47,7 @@ public:
   unsigned int m_repeat = 0;
   unsigned int m_frameSize = 0;
   bool m_atmos = false; // stream carries Dolby Atmos objects (E-AC3 JOC / TrueHD OAMD); only used to pick matching silence
+  bool m_dtsx = false; // DTS-HD MA stream with a DTS:X extension (FFmpeg profile MA_X / MA_X_IMAX); only used to pick matching silence
 };
 
 class CAEStreamParser

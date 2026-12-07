@@ -60,4 +60,5 @@ private:
   unsigned int m_trueHDframes = 0;
   bool m_deviceIsRAW{false};
   bool m_atmos{false};
+  bool m_dtsx{false};
 };
