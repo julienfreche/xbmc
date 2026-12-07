@@ -14,6 +14,7 @@
 #include "cores/AudioEngine/Interfaces/AE.h"
 #include "cores/AudioEngine/Utils/AEAudioFormat.h"
 #include "cores/AudioEngine/Utils/AEStreamData.h"
+#include "cores/AudioEngine/Utils/DtsPassthroughPolicy.h"
 #include "utils/XTimeUtils.h"
 #include "utils/log.h"
 
@@ -370,6 +371,32 @@ CAEStreamInfo::DataType CAudioSinkAE::GetPassthroughStreamType(AVCodecID codecId
       else
         format.m_streamInfo.m_type = CAEStreamInfo::STREAM_TYPE_DTSHD_CORE;
       format.m_streamInfo.m_sampleRate = samplerate;
+      // SoundSend DTS image (patch 9109): pass through only what its auto-switch table keys; send the core or decode
+      // the rest instead of passing it through to silence (CDtsPassthroughPolicy)
+      if (CDtsPassthroughPolicy::Enabled())
+      {
+        static_assert(CDtsPassthroughPolicy::DTS == AV_PROFILE_DTS &&
+                          CDtsPassthroughPolicy::DTS_ES == AV_PROFILE_DTS_ES &&
+                          CDtsPassthroughPolicy::DTS_96_24 == AV_PROFILE_DTS_96_24 &&
+                          CDtsPassthroughPolicy::DTS_HD_HRA == AV_PROFILE_DTS_HD_HRA &&
+                          CDtsPassthroughPolicy::DTS_HD_MA == AV_PROFILE_DTS_HD_MA &&
+                          CDtsPassthroughPolicy::DTS_HD_MA_X == AV_PROFILE_DTS_HD_MA_X &&
+                          CDtsPassthroughPolicy::DTS_HD_MA_X_IMAX == AV_PROFILE_DTS_HD_MA_X_IMAX &&
+                          CDtsPassthroughPolicy::DTS_EXPRESS == AV_PROFILE_DTS_EXPRESS &&
+                          CDtsPassthroughPolicy::UNKNOWN == AV_PROFILE_UNKNOWN,
+                      "FFmpeg DTS profile values");
+        const char* why = nullptr;
+        const auto action = CDtsPassthroughPolicy::Decide(profile, samplerate, &why);
+        CLog::Log(LOGDEBUG, "CAudioSinkAE::GetPassthroughStreamType - DTS profile {} at {} Hz: {} ({})", profile,
+                  samplerate, CDtsPassthroughPolicy::Name(action), why ? why : "");
+        if (action == CDtsPassthroughPolicy::DECODE)
+          return CAEStreamInfo::STREAM_TYPE_NULL;
+        if (action == CDtsPassthroughPolicy::CORE)
+        {
+          format.m_streamInfo.m_type = CAEStreamInfo::STREAM_TYPE_DTSHD_CORE;
+          format.m_sampleRate = format.m_streamInfo.m_sampleRate = CDtsPassthroughPolicy::CoreRate(samplerate);
+        }
+      }
       break;
 
     case AV_CODEC_ID_TRUEHD:
