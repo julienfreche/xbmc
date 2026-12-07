@@ -748,7 +748,11 @@ void CActiveAE::StateMachine(int signal, Protocol *port, Message *msg)
           stream = *(CActiveAEStream**)msg->data;
           if (!stream->m_paused && m_streams.size() == 1)
           {
-            FlushEngine();
+            // Passthrough: do not flush. Flushing drops the audio already buffered ahead of the clock, so after the resume SyncStream
+            // sees a large error (1-3.5 s) and ActiveAE fills it with silence (pause bursts) while the picture already runs.
+            // The paused stream is simply not consumed any more, so nothing keeps playing and the resume continues seamlessly.
+            if (m_mode != MODE_RAW)
+              FlushEngine();
             streaming = false;
             m_sink.m_controlPort.SendOutMessage(CSinkControlProtocol::STREAMING, &streaming, sizeof(bool));
           }
