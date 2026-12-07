@@ -321,6 +321,7 @@ protected:
   void HandleDeviceCountChange(const std::string& driver, bool defaultDeviceChanged);
   bool NeedReconfigureBuffers();
   bool NeedReconfigureSink();
+  bool TrueHDTranscodeSupported(const AudioSettings& settings, const AEAudioFormat& format);
   void ApplySettingsToFormat(AEAudioFormat& format,
                              const AudioSettings& settings,
                              int* mode = NULL);

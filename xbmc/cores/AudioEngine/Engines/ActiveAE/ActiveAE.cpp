@@ -8,6 +8,8 @@
 
 #include "ActiveAE.h"
 
+#include <cstdlib>
+
 #include "ActiveAEDeviceChange.h"
 #include "ActiveAESettings.h"
 #include "ActiveAESound.h"
@@ -1362,7 +1364,9 @@ void CActiveAE::Configure(AEAudioFormat *desiredFmt)
       outputFormat.m_frames = m_encoderFormat.m_frames;
 
       // encoder buffer
-      if (m_encoder->GetCodecID() == AV_CODEC_ID_AC3 || m_encoder->GetCodecID() == AV_CODEC_ID_EAC3)
+      if (m_encoder->GetCodecID() == AV_CODEC_ID_AC3 ||
+          m_encoder->GetCodecID() == AV_CODEC_ID_EAC3 ||
+          m_encoder->GetCodecID() == AV_CODEC_ID_TRUEHD)
       {
         AEAudioFormat format;
         format.m_channelLayout += AE_CH_FC;
@@ -1372,6 +1376,8 @@ void CActiveAE::Configure(AEAudioFormat *desiredFmt)
         format.m_streamInfo.m_type = (m_encoder->GetCodecID() == AV_CODEC_ID_EAC3)
                                          ? CAEStreamInfo::STREAM_TYPE_EAC3
                                          : CAEStreamInfo::STREAM_TYPE_AC3;
+        if (m_encoder->GetCodecID() == AV_CODEC_ID_TRUEHD)
+          format.m_streamInfo.m_type = CAEStreamInfo::STREAM_TYPE_TRUEHD;
         format.m_streamInfo.m_channels = 2;
         format.m_streamInfo.m_sampleRate = 48000;
         format.m_streamInfo.m_frameSize = m_encoderFormat.m_frames;
@@ -1777,6 +1783,23 @@ void CActiveAE::ConfigureLowLatency()
              m_settings.lowLatencyMode, m_initialTargetBufferLevel * 1000.0f, resample);
 }
 
+bool CActiveAE::TrueHDTranscodeSupported(const AudioSettings& settings, const AEAudioFormat& format)
+{
+  if (!avcodec_find_encoder(AV_CODEC_ID_TRUEHD))
+  {
+    CLog::Log(LOGWARNING, "ActiveAE: TrueHD transcode requested but ffmpeg has no TrueHD encoder");
+    return false;
+  }
+  AEAudioFormat test;
+  test.m_dataFormat = AE_FMT_RAW;
+  test.m_sampleRate = 48000;
+  test.m_channelLayout = AE_CH_LAYOUT_2_0;
+  test.m_streamInfo.m_channels = 8;
+  test.m_streamInfo.m_sampleRate = 48000;
+  test.m_streamInfo.m_type = CAEStreamInfo::STREAM_TYPE_TRUEHD;
+  return m_sink.SupportsFormat(settings.passthroughdevice, test);
+}
+
 void CActiveAE::ApplySettingsToFormat(AEAudioFormat& format,
                                       const AudioSettings& settings,
                                       int* mode)
@@ -1790,6 +1813,21 @@ void CActiveAE::ApplySettingsToFormat(AEAudioFormat& format,
   {
     if (mode)
       *mode = MODE_RAW;
+  }
+  // "TrueHD mixer": every PCM stream is encoded to TrueHD and sent as MAT, so the TV / receiver
+  // never sees a format switch (enabled with the environment variable KODI_TRANSCODE_TRUEHD=1)
+  else if (std::getenv("KODI_TRANSCODE_TRUEHD") != nullptr && settings.passthrough &&
+           !m_streams.empty() && TrueHDTranscodeSupported(settings, format))
+  {
+    format.m_dataFormat = AE_FMT_RAW;
+    format.m_sampleRate = 48000;
+    format.m_channelLayout = AE_CH_LAYOUT_2_0;
+    format.m_streamInfo.m_channels = 8;
+    format.m_streamInfo.m_sampleRate = 48000;
+    format.m_streamInfo.m_type = CAEStreamInfo::STREAM_TYPE_TRUEHD;
+    format.m_streamInfo.m_atmos = false;
+    if (mode)
+      *mode = MODE_TRANSCODE;
   }
   // transcode
   else if (settings.channels <= AE_CH_LAYOUT_2_0 && // no multichannel pcm

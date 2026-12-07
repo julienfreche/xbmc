@@ -9,6 +9,11 @@
 #pragma once
 
 #include "cores/AudioEngine/Interfaces/AEEncoder.h"
+#include "cores/AudioEngine/Utils/PackerMAT.h"
+
+#include <deque>
+#include <memory>
+#include <vector>
 
 /* ffmpeg re-defines this, so undef it to squash the warning */
 #undef restrict
@@ -31,6 +36,14 @@ public:
   double GetDelay(unsigned int bufferSize) override;
 private:
   unsigned int BuildChannelLayout(const int64_t ffmap, CAEChannelInfo& layout);
+  int EncodeTrueHD(uint8_t* in, int in_size, uint8_t* out, int out_size);
+
+  // TrueHD transcode: one Encode() call turns 24 access units (24 x 40 samples @ 48 kHz = 20 ms)
+  // into one MAT frame (61440 bytes), the same frame the TrueHD passthrough path hands the sink.
+  std::unique_ptr<CPackerMAT> m_matPacker;
+  std::deque<std::vector<uint8_t>> m_matFrames;
+  unsigned int m_auFrames = 0; // samples per access unit (encoder frame_size)
+  static constexpr unsigned int MAT_AUS = 24;
 
   std::string m_CodecName;
   AVCodecID m_CodecID;
