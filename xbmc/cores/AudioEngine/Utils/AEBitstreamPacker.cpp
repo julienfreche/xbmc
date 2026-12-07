@@ -31,6 +31,7 @@ CAEBitstreamPacker::CAEBitstreamPacker()
 
 CAEBitstreamPacker::~CAEBitstreamPacker()
 {
+  CSilenceBank::EndPause(m_silence, "sink closed");
 }
 
 void CAEBitstreamPacker::Pack(CAEStreamInfo &info, uint8_t* data, int size)
@@ -78,12 +79,13 @@ bool CAEBitstreamPacker::PackPause(CAEStreamInfo &info, unsigned int millis, boo
 {
   // Prefer real silence in the stream's own format (see CSilenceBank) over an IEC pause burst or zeros: the sink then keeps
   // seeing a valid stream and downstream decoders (TV, AVR) stay locked, so playback resumes without a decoder restart.
-  // One call = one pause of `millis` (= GetDuration()), or one whole burst for DTS (CSilenceBank::RequestBytes).
+  // One call = one whole burst of the stream's format, whatever `millis` says (CSilenceBank::RequestBytes, 9108 for DTS,
+  // 9110 for every type); the pause reads its file through one cursor (m_silence) until Reset() ends it.
   {
     const unsigned int burstBytes = CSilenceBank::RequestBytes(info, millis, GetOutputRate(info),
                                                                GetOutputChannelMap(info).Count());
     if (burstBytes > 0 && burstBytes <= MAX_IEC61937_PACKET &&
-        CSilenceBank::Fill(info, burstBytes, m_silentIndex, m_packedBuffer))
+        CSilenceBank::Fill(info, burstBytes, millis, m_silence, m_packedBuffer))
     {
       m_dataSize = burstBytes;
       m_pauseDuration = 0; // never reuse the buffer: the next burst continues the silence sequence
@@ -140,7 +142,7 @@ void CAEBitstreamPacker::Reset()
 {
   m_dataSize = 0;
   m_pauseDuration = 0;
-  m_silentIndex = 0;
+  CSilenceBank::EndPause(m_silence, "real data"); // logs the pause that just ended (if any), rewinds its cursor
   m_packedBuffer[0] = 0;
 }
 

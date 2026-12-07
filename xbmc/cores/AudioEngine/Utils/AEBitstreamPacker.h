@@ -10,6 +10,7 @@
 
 #include "AEChannelInfo.h"
 #include "AEPackIEC61937.h"
+#include "SilenceBank.h"
 
 #include <list>
 #include <stdint.h>
@@ -46,6 +47,6 @@ private:
   unsigned int  m_dataSize = 0;
   uint8_t       m_packedBuffer[MAX_IEC61937_PACKET];
   unsigned int m_pauseDuration = 0;
-  unsigned int m_silentIndex = 0;
+  CSilenceBank::Cursor m_silence; // the pause in progress (9110; was the per-size call index m_silentIndex)
 };
 
