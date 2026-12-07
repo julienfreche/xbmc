@@ -2723,7 +2723,9 @@ CSampleBuffer* CActiveAE::SyncStream(CActiveAEStream *stream)
 
     if (fabs(error) < 30)
     {
-      if (stream->m_lastSyncError > threshold * 2)
+      // patch 9104: in passthrough (RAW) the adjust step already inserted exactly the measured error as pause bursts; a second
+      // SYNC_MUTE round only mutes more real audio while re-measuring. Go INSYNC directly (later errors are still corrected).
+      if (m_mode != MODE_RAW && stream->m_lastSyncError > threshold * 2)
       {
         stream->m_syncState = CAESyncInfo::AESyncState::SYNC_MUTE;
         stream->m_syncError.Flush(100ms);
