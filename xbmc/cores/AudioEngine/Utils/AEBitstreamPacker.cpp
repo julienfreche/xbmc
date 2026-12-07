@@ -10,6 +10,7 @@
 
 #include "AEPackIEC61937.h"
 #include "AEStreamInfo.h"
+#include "SilenceBank.h"
 #include "utils/log.h"
 
 #include <array>
@@ -75,6 +76,21 @@ void CAEBitstreamPacker::Pack(CAEStreamInfo &info, uint8_t* data, int size)
 
 bool CAEBitstreamPacker::PackPause(CAEStreamInfo &info, unsigned int millis, bool iecBursts)
 {
+  // Prefer real silence in the stream's own format (see CSilenceBank) over an IEC pause burst or zeros: the sink then keeps
+  // seeing a valid stream and downstream decoders (TV, AVR) stay locked, so playback resumes without a decoder restart.
+  // One burst of `millis` (= GetDuration()) per call.
+  {
+    const unsigned int burstBytes = static_cast<unsigned int>(
+        GetOutputRate(info) * millis / 1000.0 * GetOutputChannelMap(info).Count() * 2 + 0.5);
+    if (burstBytes > 0 && burstBytes <= MAX_IEC61937_PACKET &&
+        CSilenceBank::Fill(info, burstBytes, m_silentIndex, m_packedBuffer))
+    {
+      m_dataSize = burstBytes;
+      m_pauseDuration = 0; // never reuse the buffer: the next burst continues the silence sequence
+      return true;
+    }
+  }
+
   // re-use last buffer
   if (m_pauseDuration == millis)
     return false;
@@ -124,6 +140,7 @@ void CAEBitstreamPacker::Reset()
 {
   m_dataSize = 0;
   m_pauseDuration = 0;
+  m_silentIndex = 0;
   m_packedBuffer[0] = 0;
 }
 

@@ -10,6 +10,7 @@ set(SOURCES AEResampleFactory.cpp
             Engines/ActiveAE/ActiveAESettings.cpp
             Sinks/AESinkNULL.cpp
             Utils/AEBitstreamPacker.cpp
+            Utils/SilenceBank.cpp
             Utils/AEChannelInfo.cpp
             Utils/AEDeviceInfo.cpp
             Utils/AELimiter.cpp
@@ -40,6 +41,7 @@ set(HEADERS AEResampleFactory.h
             Sinks/AESinkNULL.h
             Utils/AEAudioFormat.h
             Utils/AEBitstreamPacker.h
+            Utils/SilenceBank.h
             Utils/AEChannelData.h
             Utils/AEChannelInfo.h
             Utils/AEDeviceInfo.h

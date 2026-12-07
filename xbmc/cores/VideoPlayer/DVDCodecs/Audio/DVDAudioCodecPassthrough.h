@@ -59,4 +59,5 @@ private:
   unsigned int m_trueHDoffset = 0;
   unsigned int m_trueHDframes = 0;
   bool m_deviceIsRAW{false};
+  bool m_atmos{false};
 };

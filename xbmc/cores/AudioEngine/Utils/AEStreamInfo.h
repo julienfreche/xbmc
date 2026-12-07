@@ -46,6 +46,7 @@ public:
   unsigned int m_dtsPeriod = 0;
   unsigned int m_repeat = 0;
   unsigned int m_frameSize = 0;
+  bool m_atmos = false; // stream carries Dolby Atmos objects (E-AC3 JOC / TrueHD OAMD); only used to pick matching silence
 };
 
 class CAEStreamParser
