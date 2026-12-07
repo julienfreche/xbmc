@@ -78,10 +78,10 @@ bool CAEBitstreamPacker::PackPause(CAEStreamInfo &info, unsigned int millis, boo
 {
   // Prefer real silence in the stream's own format (see CSilenceBank) over an IEC pause burst or zeros: the sink then keeps
   // seeing a valid stream and downstream decoders (TV, AVR) stay locked, so playback resumes without a decoder restart.
-  // One burst of `millis` (= GetDuration()) per call.
+  // One call = one pause of `millis` (= GetDuration()), or one whole burst for DTS (CSilenceBank::RequestBytes).
   {
-    const unsigned int burstBytes = static_cast<unsigned int>(
-        GetOutputRate(info) * millis / 1000.0 * GetOutputChannelMap(info).Count() * 2 + 0.5);
+    const unsigned int burstBytes = CSilenceBank::RequestBytes(info, millis, GetOutputRate(info),
+                                                               GetOutputChannelMap(info).Count());
     if (burstBytes > 0 && burstBytes <= MAX_IEC61937_PACKET &&
         CSilenceBank::Fill(info, burstBytes, m_silentIndex, m_packedBuffer))
     {

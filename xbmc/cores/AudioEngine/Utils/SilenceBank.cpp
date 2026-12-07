@@ -69,6 +69,31 @@ const std::vector<uint8_t>& Load(const std::string& name, unsigned int burstByte
 }
 } // namespace
 
+unsigned int CSilenceBank::RequestBytes(const CAEStreamInfo& info, unsigned int millis, unsigned int outputRate,
+                                        unsigned int outputChannels)
+{
+  switch (info.m_type)
+  {
+    // DTS: one whole burst per call. GetDuration() is 512 / 48000 s = 10.67 ms, but ActiveAE hands it over as an int
+    // (pause_burst_ms = 10), so a request of 10 ms of output (30,720 of 32,768 bytes for MA, 1,920 of 2,048 for the core)
+    // left the stream mid-burst at the end of 15 pauses in 16 and the first real burst followed a truncated one
+    // (dts_review.md 1.3; the SoundSend's M3 / M2 then drops two frames). SYNC_ADJUST's shorter requests get a whole
+    // burst as well (<= 10.67 ms of silence instead of the error); ActiveAE measures the sink delay and corrects the rest.
+    case CAEStreamInfo::STREAM_TYPE_DTS_512:
+    case CAEStreamInfo::STREAM_TYPE_DTS_1024:
+    case CAEStreamInfo::STREAM_TYPE_DTS_2048:
+    case CAEStreamInfo::STREAM_TYPE_DTSHD_CORE:
+    case CAEStreamInfo::STREAM_TYPE_DTSHD:
+    case CAEStreamInfo::STREAM_TYPE_DTSHD_MA:
+      if (info.m_dtsPeriod > 0)
+        return info.m_dtsPeriod * 4;
+      break;
+    default:
+      break;
+  }
+  return static_cast<unsigned int>(outputRate * millis / 1000.0 * outputChannels * 2 + 0.5);
+}
+
 bool CSilenceBank::Fill(const CAEStreamInfo& info, unsigned int burstBytes, unsigned int& idx, uint8_t* dest)
 {
   const char* base = NameFor(info.m_type);
