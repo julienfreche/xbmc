@@ -155,6 +155,7 @@ void CGUILargeTextureManager::CLargeTexture::SetTexture(std::unique_ptr<CTexture
   {
     const auto width = texture->GetWidth();
     const auto height = texture->GetHeight();
+    m_memorySize = static_cast<size_t>(texture->GetPitch()) * texture->GetRows();
     m_texture.Set(std::move(texture), width, height);
   }
 }
@@ -221,8 +222,13 @@ void CGUILargeTextureManager::ReleaseImage(const std::string& path,
     if (image->GetPath() == path && image->GetTargetWidth() == width &&
         image->GetTargetHeight() == height && image->GetAspectRatio() == aspectRatio)
     {
-      if (image->DecrRef(immediately) && immediately)
-        m_allocated.erase(it);
+      if (image->DecrRef(immediately))
+      {
+        if (immediately)
+          m_allocated.erase(it);
+        else
+          FreeReleasedImagesOverBudget();
+      }
       return;
     }
   }
@@ -239,6 +245,35 @@ void CGUILargeTextureManager::ReleaseImage(const std::string& path,
       m_queued.erase(it);
       return;
     }
+  }
+}
+
+void CGUILargeTextureManager::FreeReleasedImagesOverBudget()
+{
+  const size_t budget = static_cast<size_t>(CServiceBroker::GetSettingsComponent()
+                                                ->GetAdvancedSettings()
+                                                ->m_guiReleasedImagesMB) *
+                        1024 * 1024;
+  size_t released = 0;
+  for (const CLargeTexture* image : m_allocated)
+  {
+    if (image->IsReleased())
+      released += image->GetMemorySize();
+  }
+
+  while (released > budget)
+  {
+    // the image released longest ago is the one due to be deleted first
+    listIterator oldest = m_allocated.end();
+    for (listIterator it = m_allocated.begin(); it != m_allocated.end(); ++it)
+    {
+      if ((*it)->IsReleased() &&
+          (oldest == m_allocated.end() || (*it)->GetTimeToDelete() < (*oldest)->GetTimeToDelete()))
+        oldest = it;
+    }
+    released -= (*oldest)->GetMemorySize();
+    (*oldest)->DeleteIfRequired(true);
+    m_allocated.erase(oldest);
   }
 }
 

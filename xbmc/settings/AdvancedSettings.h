@@ -390,6 +390,7 @@ class CAdvancedSettings : public ISettingCallback, public ISettingsHandler
     bool m_guiFrontToBackRendering{true};
     bool m_guiGeometryClear{false};
     bool m_guiAsyncTextureUpload{false};
+    uint32_t m_guiReleasedImagesMB{64}; ///< memory for background-loaded images kept after use
     bool m_guiVideoLayoutTransparent{false};
 
     unsigned int m_addonPackageFolderSize;

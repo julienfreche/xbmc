@@ -109,6 +109,10 @@ public:
    reference count, and schedules it to be unloaded once the reference count reaches zero.  If the
    texture is still queued for loading, or is in the process of loading, the image load is cancelled.
 
+   Released images are kept for a while in case they are requested again (for instance when a list
+   scrolls back), but only up to the memory budget set by the gui/releasedimagesmb advanced setting:
+   past it, the images released longest ago are unloaded at once.
+
    \param path path of the image to release.
    \param width target width of the image to release.
    \param height target height of the image to release.
@@ -152,6 +156,9 @@ private:
     unsigned int GetTargetWidth() const { return m_targetWidth; }
     unsigned int GetTargetHeight() const { return m_targetHeight; }
     CAspectRatio::AspectRatio GetAspectRatio() const { return m_aspectRatio; }
+    bool IsReleased() const { return m_refCount == 0; }
+    unsigned int GetTimeToDelete() const { return m_timeToDelete; }
+    size_t GetMemorySize() const { return m_memorySize; }
 
   private:
     static const unsigned int TIME_TO_DELETE = 2000;
@@ -163,7 +170,14 @@ private:
     unsigned int m_targetHeight;
     CAspectRatio::AspectRatio m_aspectRatio;
     unsigned int m_timeToDelete;
+    size_t m_memorySize{0}; ///< bytes the loaded texture takes in memory
   };
+
+  /*!
+   \brief Unload the images released longest ago until the released images fit the memory budget.
+   Must be called with m_listSection held.
+   */
+  void FreeReleasedImagesOverBudget();
 
   void QueueImage(const std::string& path,
                   unsigned int width,
