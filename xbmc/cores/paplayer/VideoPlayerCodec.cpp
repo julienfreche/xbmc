@@ -12,6 +12,7 @@
 #include "cores/AudioEngine/AEResampleFactory.h"
 #include "cores/AudioEngine/Interfaces/AE.h"
 #include "cores/AudioEngine/Utils/AEUtil.h"
+#include "cores/AudioEngine/Utils/DtsPassthroughPolicy.h"
 #include "cores/VideoPlayer/DVDCodecs/DVDFactoryCodec.h"
 #include "cores/VideoPlayer/DVDDemuxers/DVDDemuxUtils.h"
 #include "cores/VideoPlayer/DVDDemuxers/DVDFactoryDemuxer.h"
@@ -640,6 +641,22 @@ CAEStreamInfo::DataType VideoPlayerCodec::GetPassthroughStreamType(AVCodecID cod
       else
         format.m_streamInfo.m_type = CAEStreamInfo::STREAM_TYPE_DTSHD_CORE;
       format.m_streamInfo.m_sampleRate = samplerate;
+      // SoundSend DTS image (9112): the music player routes DTS by the same table as VideoPlayer (patch 9109), so a
+      // DTS music file (44.1 kHz DTS-CD, 96 kHz MA) is decoded or sent as its core instead of passed through to silence
+      if (CDtsPassthroughPolicy::Enabled())
+      {
+        const char* why = nullptr;
+        const auto action = CDtsPassthroughPolicy::Decide(profile, samplerate, &why);
+        CLog::Log(LOGINFO, "VideoPlayerCodec::GetPassthroughStreamType - DTS profile {} at {} Hz: {} ({})", profile,
+                  samplerate, CDtsPassthroughPolicy::Name(action), why ? why : "");
+        if (action == CDtsPassthroughPolicy::DECODE)
+          return CAEStreamInfo::STREAM_TYPE_NULL;
+        if (action == CDtsPassthroughPolicy::CORE)
+        {
+          format.m_streamInfo.m_type = CAEStreamInfo::STREAM_TYPE_DTSHD_CORE;
+          format.m_sampleRate = format.m_streamInfo.m_sampleRate = CDtsPassthroughPolicy::CoreRate(samplerate);
+        }
+      }
       break;
 
     case AV_CODEC_ID_TRUEHD:

@@ -387,7 +387,8 @@ CAEStreamInfo::DataType CAudioSinkAE::GetPassthroughStreamType(AVCodecID codecId
                       "FFmpeg DTS profile values");
         const char* why = nullptr;
         const auto action = CDtsPassthroughPolicy::Decide(profile, samplerate, &why);
-        CLog::Log(LOGDEBUG, "CAudioSinkAE::GetPassthroughStreamType - DTS profile {} at {} Hz: {} ({})", profile,
+        // INFO (9112): one line per stream open, so the default log shows what each DTS title was routed to
+        CLog::Log(LOGINFO, "CAudioSinkAE::GetPassthroughStreamType - DTS profile {} at {} Hz: {} ({})", profile,
                   samplerate, CDtsPassthroughPolicy::Name(action), why ? why : "");
         if (action == CDtsPassthroughPolicy::DECODE)
           return CAEStreamInfo::STREAM_TYPE_NULL;
@@ -397,6 +398,9 @@ CAEStreamInfo::DataType CAudioSinkAE::GetPassthroughStreamType(AVCodecID codecId
           format.m_sampleRate = format.m_streamInfo.m_sampleRate = CDtsPassthroughPolicy::CoreRate(samplerate);
         }
       }
+      else
+        CLog::Log(LOGINFO, "CAudioSinkAE::GetPassthroughStreamType - DTS profile {} at {} Hz: policy off", profile,
+                  samplerate);
       break;
 
     case AV_CODEC_ID_TRUEHD:
