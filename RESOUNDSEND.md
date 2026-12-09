@@ -15,6 +15,8 @@ per patch, in the order they are applied:
 | 9109 | Table-driven DTS passthrough policy (pass / core only / decode), for a receiver that serves only some DTS kinds |
 | 9110 | Silence bank: every format pauses in whole bursts, one cursor per pause |
 | 9111 | VideoPlayer: `malloc_trim(0)` after playback (glibc), so memory freed by a playback goes back to the system |
+| 9112 | DTS policy decision logged at INFO; the music player (paplayer) applies the same policy table |
+| 9114 | GUI: images that left the screen are kept up to a memory budget (`<gui><releasedimagesmb>`, default 64 MB) instead of 2 s regardless of size |
 
 The patches are written for one setup (Amlogic CoreELEC box, eARC, a SoundSend-based receiver); 9105 and 9109 are
 controlled by flag files under `/storage`.
